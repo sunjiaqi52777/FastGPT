@@ -5,7 +5,15 @@ import { DatasetErrEnum } from '@fastgpt/global/common/error/code/dataset';
 
 const logger = getLogger(LogCategories.MODULE.DATASET.FILE_PARSE);
 
-type IultmzhChunkItem = { text: string };
+type IultmzhChunkItem = {
+  text: string;
+  /** 该分块在原文 markdown 中的起止行号（1-based），服务可能不返回 */
+  start_line?: number;
+  end_line?: number;
+  /** 该分块在原文 markdown 中的起止字符偏移（0-based），服务可能不返回 */
+  start_char?: number;
+  end_char?: number;
+};
 type IultmzhChunkResponse = {
   chunks?: IultmzhChunkItem[];
   count?: number;
@@ -14,7 +22,8 @@ type IultmzhChunkResponse = {
 /**
  * 调用 sangfor 智能分块服务完成「文本→chunk」。服务契约:
  * POST JSON { markdown, chunk_sizes? } → 200 { chunks: [{ index, text, start_line, end_line, type }], count }
- * 鉴权为可选的 `Authorization: Bearer <key>`。平台只消费每个 chunk 的 text。
+ * 鉴权为可选的 `Authorization: Bearer <key>`。平台消费每个 chunk 的 text，并在服务返回行号时
+ * 把 `start_line` / `end_line` 落到分块 metadata（供前端展示原文件页码）。
  *
  * 未配置地址时不静默回退本地分块,直接抛错,避免用户在不知情的情况下拿到低质量分块。
  */
@@ -93,7 +102,13 @@ export const chunkByIultmzh = async ({
     throw DatasetErrEnum.externalChunkInvalidResponse;
   }
 
-  const chunks: string[] = [];
+  const chunks: {
+    text: string;
+    startLine?: number;
+    endLine?: number;
+    startChar?: number;
+    endChar?: number;
+  }[] = [];
   for (const item of data.chunks) {
     if (!item || typeof item !== 'object' || typeof item.text !== 'string' || !item.text.trim()) {
       logger.error('Iultmzh chunking response invalid', {
@@ -106,7 +121,15 @@ export const chunkByIultmzh = async ({
       });
       throw DatasetErrEnum.externalChunkInvalidResponse;
     }
-    chunks.push(item.text);
+    chunks.push({
+      text: item.text,
+      ...(Number.isInteger(item.start_char) && Number.isInteger(item.end_char)
+        ? { startChar: item.start_char as number, endChar: item.end_char as number }
+        : {}),
+      ...(Number.isInteger(item.start_line) && Number.isInteger(item.end_line)
+        ? { startLine: item.start_line as number, endLine: item.end_line as number }
+        : {})
+    });
   }
 
   // 平台只在文本足够长时才调用服务,返回 0 个分块视为异常,不静默产出空结果。
@@ -132,9 +155,15 @@ export const chunkByIultmzh = async ({
   });
 
   return chunks.map((item) => ({
-    q: item,
+    q: item.text,
     a: '',
     indexes: [],
-    imageIdList
+    imageIdList,
+    // 优先字符偏移（与内置解析的 0-based 字符边界同一单位），否则退回行号
+    ...(item.startChar !== undefined && item.endChar !== undefined
+      ? { metadata: { startChar: item.startChar, endChar: item.endChar } }
+      : item.startLine !== undefined && item.endLine !== undefined
+        ? { metadata: { startLine: item.startLine, endLine: item.endLine } }
+        : {})
   }));
 };

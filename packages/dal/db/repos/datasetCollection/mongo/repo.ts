@@ -3627,6 +3627,8 @@ export class MongoDatasetCollectionRepository
     ) & {
       rawTextLength?: number;
       hashRawText?: string;
+      'metadata.pageBoundaries'?: number[];
+      'metadata.pagingStatus'?: string;
     };
   } & DbWriteOptions): Promise<boolean> {
     const txOpts = this.txOpts(tx);
@@ -3646,6 +3648,12 @@ export class MongoDatasetCollectionRepository
       }
       if (update.hashRawText !== undefined) {
         setFields.hashRawText = update.hashRawText;
+      }
+      if (update['metadata.pageBoundaries'] !== undefined) {
+        setFields['metadata.pageBoundaries'] = update['metadata.pageBoundaries'];
+      }
+      if (update['metadata.pagingStatus'] !== undefined) {
+        setFields['metadata.pagingStatus'] = update['metadata.pagingStatus'];
       }
     }
 

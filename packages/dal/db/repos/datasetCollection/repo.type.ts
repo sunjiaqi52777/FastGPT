@@ -1215,6 +1215,8 @@ export type DatasetCollectionRepository = {
       ) & {
         rawTextLength?: number;
         hashRawText?: string;
+        'metadata.pageBoundaries'?: number[];
+        'metadata.pagingStatus'?: string;
       };
     } & DbWriteOptions
   ) => Promise<boolean>;

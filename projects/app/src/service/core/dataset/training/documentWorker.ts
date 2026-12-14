@@ -309,6 +309,12 @@ async function processParse(context: DocumentTrainingContext) {
                 : {}),
               ...(parseUpdate.hashRawText !== undefined
                 ? { hashRawText: parseUpdate.hashRawText }
+                : {}),
+              ...(parseUpdate['metadata.pageBoundaries'] !== undefined
+                ? { 'metadata.pageBoundaries': parseUpdate['metadata.pageBoundaries'] }
+                : {}),
+              ...(parseUpdate['metadata.pagingStatus'] !== undefined
+                ? { 'metadata.pagingStatus': parseUpdate['metadata.pagingStatus'] }
                 : {})
             }
           : {
@@ -317,6 +323,12 @@ async function processParse(context: DocumentTrainingContext) {
                 : {}),
               ...(parseUpdate.hashRawText !== undefined
                 ? { hashRawText: parseUpdate.hashRawText }
+                : {}),
+              ...(parseUpdate['metadata.pageBoundaries'] !== undefined
+                ? { 'metadata.pageBoundaries': parseUpdate['metadata.pageBoundaries'] }
+                : {}),
+              ...(parseUpdate['metadata.pagingStatus'] !== undefined
+                ? { 'metadata.pagingStatus': parseUpdate['metadata.pagingStatus'] }
                 : {})
             }
         : undefined;

@@ -194,7 +194,12 @@ export const prepareDatasetCollectionParse = async ({
     collection.trainingType === DatasetCollectionDataProcessModeEnum.backup ||
     collection.trainingType === DatasetCollectionDataProcessModeEnum.template;
 
-  const { title, rawText, importedTable } = await readDatasetSourceRawText({
+  const {
+    title,
+    rawText,
+    importedTable,
+    pageBoundaries: rawPageBoundaries
+  } = await readDatasetSourceRawText({
     teamId,
     tmbId,
     customPdfParse: collection.customPdfParse,
@@ -264,6 +269,11 @@ export const prepareDatasetCollectionParse = async ({
     insertLen: Math.round(predictDataLimitLength(trainingMode, chunks) * 0.7)
   });
 
+  // 文本被 LLM 段落改写后行号与内容不再对应，此时不写边界
+  const textRewritten = totalInputTokens > 0 || resultText !== rawText;
+  const pageBoundaries = textRewritten ? undefined : rawPageBoundaries;
+  const pagingStatus = pageBoundaries ? 'done' : rawPageBoundaries ? 'failed' : 'skipped';
+
   const trainingData = chunks.map((item, index) => ({
     ...item,
     indexes: item.indexes?.map((text) => ({
@@ -277,7 +287,9 @@ export const prepareDatasetCollectionParse = async ({
     collectionUpdate: {
       ...(title && { name: title }),
       rawTextLength: importedTable?.rawTextLength ?? resultText.length,
-      ...(importedTable ? {} : { hashRawText: hashStr(resultText) })
+      ...(importedTable ? {} : { hashRawText: hashStr(resultText) }),
+      ...(pageBoundaries ? { 'metadata.pageBoundaries': pageBoundaries } : {}),
+      'metadata.pagingStatus': pagingStatus
     },
     trainingMode,
     trainingData,
